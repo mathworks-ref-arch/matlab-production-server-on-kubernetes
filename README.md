@@ -26,6 +26,7 @@ For more information about Kubernetes, see the [Kubernetes documentation](https:
 - [Common Tasks](#common-tasks)
   - [Upload Deployable Archive](#upload-deployable-archive)
   - [Manage External Access Using Ingress](#manage-external-access-using-ingress)
+  - [Deploy on Red Hat OpenShift](#deploy-on-red-hat-openshift)
   - [Scale the Deployment](#scale-the-deployment)
   - [Test Client Access Using Port Forwarding](#test-client-access-using-port-forwarding)
   - [Update Server Configuration Properties](#update-server-configuration-properties)
@@ -53,6 +54,7 @@ Before starting, you need the following:
 *   Running [Kubernetes](https://kubernetes.io/) cluster that meets the following conditions:
     * Uses Kubernetes version 1.33 or later.
     * Each MATLAB Production Server container in the Kubernetes cluster requires at least 1 CPU core and 2 GiB RAM.
+    * For Red Hat OpenShift clusters, see [Deploy on Red Hat OpenShift](#deploy-on-red-hat-openshift).
 *   [kubectl](https://kubernetes.io/docs/reference/kubectl/overview/) command-line tool that can access your Kubernetes cluster
 *   [Helm](https://helm.sh/) package manager to install Helm charts that contain preconfigured Kubernetes resources for MATLAB Production Server
     * Uses Helm version v3.17 or later.
@@ -81,9 +83,9 @@ The Quick Start option only requires you to download a single file, rather than 
     To accept the license terms, set `global` > `agreeToLicense` to `"yes"`.
     To specify the address of the license server, set `global` > `licenseServer` using the format `port_number@host`.
 
-    Next, install the Helm chart for MATLAB Production Server R2026b by using the following `helm install` command:
+    Next, install the Helm chart for MATLAB Production Server R2027a by using the following `helm install` command:
     ```
-    helm install -f <path/to/values-overrides.yaml> [-n <k8s-namespace>] --generate-name oci://containers.mathworks.com/matlab-prodserver-k8s --version 1.5.0
+    helm install -f <path/to/values-overrides.yaml> [-n <k8s-namespace>] --generate-name oci://containers.mathworks.com/matlab-prodserver-k8s --version 1.6.0
     ```
 
 4. After the deployment is complete, upload the MATLAB Production Server deployable archive to your network file server or Azure file share. All users must have read permission to the deployable archive.
@@ -106,7 +108,7 @@ The MATLAB Production Server on Kubernetes GitHub repository contains Helm chart
     ```
     This repository includes Helm chart folders for each supported MATLAB Production Server release and a `values-overrides.yaml` file containing configuration options that apply across all release deployments.
 
-2. Navigate to the Helm chart folder for the release you want to use. Replace `<release>` with the release version, for example, `R2026b`.
+2. Navigate to the Helm chart folder for the release you want to use. Replace `<release>` with the release version, for example, `R2027a`.
     ```
     cd matlab-production-server-on-kubernetes/releases/<release>/matlab-prodserver
     ```
@@ -123,7 +125,7 @@ The MATLAB Production Server on Kubernetes GitHub repository contains Helm chart
     ```
     * `containers.mathworks.com` is the name of the container registry.
     * `matlab-production-server` is the name of the repository.
-    * `<release-tag>` is the tag name of the MATLAB Production Server release, for example, `r2026b`.
+    * `<release-tag>` is the tag name of the MATLAB Production Server release, for example, `r2027a`.
 
     The `values.yaml` file specifies these values in the `productionServer` section, in the `registry`, `repository`, and `tag` variables, respectively.
 
@@ -134,7 +136,7 @@ The MATLAB Production Server on Kubernetes GitHub repository contains Helm chart
     ```
     * `containers.mathworks.com` is the name of the container registry.
     * `matlab-runtime` is the name of the repository.
-    * `<release-tag>` is the tag name of the MATLAB Runtime release. Update this value to the release version of the MATLAB Runtime you are using, for example, `r2026b`. MATLAB Production Server supports MATLAB Runtime versions up to six releases back from the MATLAB Production Server version you are using.
+    * `<release-tag>` is the tag name of the MATLAB Runtime release. Update this value to the release version of the MATLAB Runtime you are using, for example, `r2027a`. MATLAB Production Server supports MATLAB Runtime versions up to six releases back from the MATLAB Production Server version you are using.
 
     The `values.yaml` file specifies these values in the `matlabRuntime` section, in the `registry`, `repository`, and `tag` variables, respectively.
 
@@ -166,6 +168,8 @@ To specify the storage location for storing deployable archives, under `autoDepl
 
 The default value for `volumeType` is `"empty"`. However, to access deployable archives, you must set `volumeType` to one of the previously described options.
 
+On Red Hat OpenShift, only the `"pvc"` and `"empty"` volume types are supported. For details, see [Deploy on Red Hat OpenShift](#deploy-on-red-hat-openshift).
+
 ### Step 5: Install Helm Chart
 The Helm chart for MATLAB Production Server is located in the repository in `/releases/<release>/matlab-prodserver`. To install the Helm chart for the MATLAB Production Server release that you want to deploy, use the [helm install](https://helm.sh/docs/helm/helm_install/) command. Install the chart in a separate Kubernetes namespace. For more information about Kubernetes namespaces, see [Share a Cluster with Namespaces](https://kubernetes.io/docs/tasks/administer-cluster/namespaces/) in the Kubernetes documentation.
 
@@ -193,6 +197,19 @@ After the deployment is complete, upload the MATLAB Production Server deployable
 ### Manage External Access Using Ingress
 You can manage access to MATLAB Production Server by specifying an [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/) controller. The Ingress controller also acts as a load balancer and is the preferred way to expose MATLAB Production Server services in production. This reference architecture assumes that you have an existing Ingress controller already running on the Kubernetes cluster. Specify controller options in the `ingressController` variable of the `values-overrides.yaml` file or use the default values.
 You can enable inbound HTTPS connections by using an Ingress controller TLS termination.
+On Red Hat OpenShift, you can use an OpenShift Route instead of an Ingress. For details, see [Deploy on Red Hat OpenShift](#deploy-on-red-hat-openshift).
+
+### Deploy on Red Hat OpenShift
+To deploy MATLAB Production Server on Red Hat® OpenShift™ (including Red Hat OpenShift Service on AWS and Azure Red Hat OpenShift) with the default `restricted-v2` Security Context Constraint (SCC), in the `values-overrides.yaml` file, set `global` > `openShift` > `enabled` to `true`. OpenShift mode requires MATLAB Production Server R2027a or later, whose container images support running with an arbitrary user ID.
+
+When OpenShift mode is enabled:
+
+* The chart does not set a user ID, group ID, `fsGroup`, or SELinux level for the pod. OpenShift assigns the user ID, the `fsGroup`, and the SELinux level from the ranges of the namespace, and the server runs with group ID 0.
+* The containers run with privilege escalation disabled, all Linux capabilities dropped, and the `RuntimeDefault` seccomp profile, which meets the Kubernetes `restricted` [Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/).
+* Only the `"pvc"` and `"empty"` values of `autoDeploy` > `volumeType` are supported, because `restricted-v2` does not allow `hostPath`, `nfs`, or `azureFile` volumes in a pod. To store deployable archives on a network file system or Azure file share, create a Persistent Volume for the storage and a Persistent Volume Claim bound to it, then set `volumeType` to `"pvc"` and `claimName` to the name of the claim. Because OpenShift assigns the user ID, all users must have read permission to the deployable archives.
+* To manage deployable archives using the archives API, set `archivesApi` > `enabled` to `true` and `volumeType` to `"pvc"` or `"empty"`. To have the chart create the Persistent Volume Claim for the archives, also set `archivesApi` > `createPVC` to `true`. OpenShift assigns the pod an `fsGroup`, so the server can write to the volume if the storage supports `fsGroup` ownership changes, which is typical for `ReadWriteOnce` block storage. Many `ReadWriteMany` storage drivers, such as NFS, ignore `fsGroup`; in that case, make the volume writable by the `fsGroup` or by all users.
+
+To manage external access, set `global` > `openShift` > `route` > `enabled` to `true` to create an [OpenShift Route](https://docs.redhat.com/en/documentation/red_hat_openshift/5.0/networking-configure_ingress_and_routes_con) to the `matlab-production-server` service. If you do not specify `route` > `host`, OpenShift generates a host name. To enable inbound HTTPS connections, set `route` > `tls` > `enabled` to `true`, which uses edge TLS termination with the certificate of the OpenShift router. By default, the router redirects HTTP requests to HTTPS. To reject HTTP requests instead, set `route` > `tls` > `insecureEdgeTerminationPolicy` to `None`. Clients should use `https://` URLs, because HTTP clients do not resend a redirected `POST` request as a `POST`. You can enable either the OpenShift Route or `ingressController`, but not both. To add annotations to the Route, set `route` > `annotations`. For example, the OpenShift router ends requests that take longer than 30 seconds; to allow long-running MATLAB functions, set the `haproxy.router.openshift.io/timeout` annotation, for example, to `"300s"`.
 
 ### Scale the Deployment
 You can scale MATLAB Production Server in two ways:
@@ -365,5 +382,5 @@ If you require assistance, contact [MathWorks Technical Support](https://www.mat
 
 ## License
 
-MATHWORKS CLOUD REFERENCE ARCHITECTURE LICENSE © 2026 The MathWorks, Inc.
+MATHWORKS CLOUD REFERENCE ARCHITECTURE LICENSE © 2027 The MathWorks, Inc.
 

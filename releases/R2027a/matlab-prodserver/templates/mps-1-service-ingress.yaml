@@ -1,6 +1,7 @@
 #
 # Expose MATLAB Production Server internal endpoint
 #
+{{- include "checkConditionOpenShift" . }}
 kind: Service
 apiVersion: v1
 metadata:
@@ -56,6 +57,39 @@ spec:
             name: matlab-production-server
             port:
               number: 9910
+{{- end }}
+{{- /* No own "---": reuses the Ingress separator; Route + Ingress is rejected by checkConditionOpenShift */}}
+{{- if and (dig "openShift" "enabled" false .Values.global) (dig "openShift" "route" "enabled" false .Values.global) }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: matlab-production-server
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: mps
+    release: {{ .Release.Name }}
+  {{- with dig "openShift" "route" "annotations" dict .Values.global }}
+  annotations:
+    {{- range $key, $value := . }}
+    {{ $key }}: {{ quote $value }}
+    {{- end }}
+  {{- end }}
+spec:
+  {{- with dig "openShift" "route" "host" "" .Values.global }}
+  host: {{ . | quote }}
+  {{- end }}
+  to:
+    kind: Service
+    name: matlab-production-server
+    weight: 100
+  port:
+    targetPort: mps-port
+  {{- if dig "openShift" "route" "tls" "enabled" false .Values.global }}
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: {{ dig "openShift" "route" "tls" "insecureEdgeTerminationPolicy" "Redirect" .Values.global }}
+  {{- end }}
+  wildcardPolicy: None
 {{- end }}
 
 ---

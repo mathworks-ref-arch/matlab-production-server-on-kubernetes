@@ -27,6 +27,25 @@ global:
       # Name of kubernetes.io/tls secret with certificate data
       secretName: ""
 
+  # OpenShift settings (optional): Red Hat OpenShift incl. ROSA/ARO, restricted-v2 SCC.
+  # The SCC assigns the UID, fsGroup and SELinux level from the namespace's
+  # openshift.io/sa.scc.* annotations; the server runs with GID 0.
+  # Auto-deploy supports pvc and empty volume types.
+  openShift:
+    enabled: false
+    # OpenShift Route (alternative to ingressController, enable only one)
+    route:
+      enabled: false
+      # Route host, empty: generated as <route>-<namespace>.apps.<cluster-domain>
+      host: ""
+      # Route annotations (quote values), example: haproxy.router.openshift.io/timeout: "300s" (router default: 30s)
+      annotations: {}
+      # Route https (edge tls termination with the router certificate)
+      tls:
+        enabled: false
+        # Plain HTTP requests with tls enabled: Redirect (to https) or None (not served)
+        insecureEdgeTerminationPolicy: Redirect
+
 matlabProductionServerSettings:
   # CTF files are placed in this volume for automatic deployment.
   autoDeploy:
@@ -40,7 +59,7 @@ matlabProductionServerSettings:
       size: "4Gi"
     # _OR_
     # Inline mount options: hostpath, nfs, pvc, azurefileshare, empty (default)
-    # Note: archives API is supported with pvc and empty volume types.
+    # Note: archives API and OpenShift are supported with pvc and empty volume types.
     volumeType: "empty"
     # Node mount dir, example: /mnt/share/autodeploy
     hostpath: ""
